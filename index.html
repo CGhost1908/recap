@@ -80,9 +80,9 @@ dialog .bar{justify-content:flex-end;margin-top:16px}dialog p{margin-top:8px;max
 .stage[aria-busy=true]{opacity:.55;cursor:progress}
 .cell{position:absolute;padding:0;border:0;background:#000;cursor:pointer;overflow:hidden}
 .cell canvas{display:block;width:100%;height:100%}
-.cell[aria-pressed=true]{cursor:move;touch-action:none}
+.cell{touch-action:none}.cell[aria-pressed=true]{cursor:move}
 .cell[aria-pressed=true]::after{content:"";position:absolute;inset:0;border:4px solid var(--mark)}
-.cell:hover:not([aria-pressed=true])::after{content:"";position:absolute;inset:0;border:2px solid rgb(255 255 255/.75)}
+@media(hover:hover){.cell:hover:not([aria-pressed=true])::after{content:"";position:absolute;inset:0;border:2px solid rgb(255 255 255/.75)}}
 .cell:focus-visible{z-index:2;outline-offset:-4px}
 .cell.from{opacity:.45}.cell.to{z-index:2;outline:5px solid var(--text);outline-offset:-5px}
 .title{position:absolute;inset:0;z-index:3;width:100%;height:100%;pointer-events:none}
@@ -94,21 +94,34 @@ dialog .bar{justify-content:flex-end;margin-top:16px}dialog p{margin-top:8px;max
 aside{display:flex;flex-direction:column;min-height:0;padding:16px 20px 20px;background:var(--sheet);overflow:auto}
 .top{display:flex;align-items:center;justify-content:space-between}.top .btn{margin-left:-16px}
 aside h1{line-height:0;margin:8px 0 12px -6px}aside .hand{height:84px}
-.tools{display:flex;flex-direction:column;gap:8px;flex:1}.tools .hint{margin:0 0 10px}
+.for-touch{display:none}@media(pointer:coarse){.for-mouse{display:none}.for-touch{display:inline}}
+.tools,.acts{display:flex;flex-direction:column;flex:1}.acts{gap:8px}.tools .hint{margin:0 0 10px}
 .tools .btn{justify-content:flex-start}.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .titles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}
 .titles button{padding:0 0 6px;border:0;border-radius:var(--r);background:var(--raise);color:var(--text);font-family:inherit;font-size:.875rem;font-weight:500;line-height:1.3;cursor:pointer;overflow:hidden}.titles button:hover{background:#524d49}
 .titles canvas{display:block;width:100%;margin-bottom:6px;background:#5d6f78}.titles [aria-pressed=true]{outline:3px solid var(--mark)}.titles button:focus-visible{outline:3px solid var(--text);outline-offset:3px}
 .danger{display:flex;flex-direction:column;margin-top:auto;padding-top:20px}
+.bottom:has(:nth-child(3)) .main{grid-column:1/-1}
 .bottom{position:sticky;bottom:-20px;z-index:1;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px -20px -20px;padding:8px 20px 20px;background:var(--sheet)}
 @media(max-width:860px){
 .home{grid-template-columns:minmax(0,1fr);align-content:start;gap:40px}.home .rest{order:-1;display:contents}.home header{order:-2}.latest{order:-1;width:100%;max-width:420px}.home .rest>.shelf,.backup{margin-top:0}.home .rest>.shelf,.home .rest>.shelf.many{display:grid;gap:24px 20px;max-width:none;padding:0}.home .rest>.shelf .year{width:auto}.backup>div:first-child{flex-basis:auto}
 .shelf{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:24px 20px}
-.editor{display:block;height:auto}.editor main{padding:0}.stage{width:100%;height:auto}
-aside{position:sticky;bottom:0;z-index:6;max-height:46dvh;padding:8px 16px 12px;box-shadow:0 -8px 24px rgb(0 0 0/.35)}aside h1{display:none}
-.tools{flex:none}.tools .hint{margin-bottom:4px}.danger{margin-top:0;padding-top:4px}
-.bottom{position:sticky;bottom:-12px;margin:8px -16px -12px;padding:8px 16px 12px;background:var(--sheet)}
 #notice:not(:empty){bottom:auto;top:16px}}
+/* phone: the whole collage stays in view between a thin top bar and a tool strip under the thumb */
+@media(max-width:860px) and (orientation:portrait){
+html:has(.editor){overscroll-behavior:none}
+.editor{position:relative;grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr);overflow:hidden}
+.editor main{grid-row:2;padding:0;container-type:size}.stage{width:min(100cqw,100cqh*9/16);height:auto}
+aside{display:contents}aside h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.top{grid-row:1;padding:2px 12px 2px 20px}
+.tools{grid-row:3;min-width:0;padding-top:8px;background:var(--sheet)}.about{display:flex;align-items:baseline;gap:10px;padding:0 16px;white-space:nowrap}.about h2{font-size:1rem}
+.tools .hint{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:.875rem}
+.acts{flex-direction:row;align-items:center;padding:8px 16px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}.acts .btn{flex:none;white-space:nowrap}.pair,.danger{display:contents}
+.titles{display:flex;margin:0}.titles button{flex:none;width:112px}.acts:has(.titles)>.btn{order:-1}
+.bottom{grid-row:4;position:static;grid-auto-flow:column;grid-auto-columns:1fr;grid-template-columns:none;margin:0;padding:4px 16px 12px}.bottom .btn{padding-inline:8px}.bottom:has(:nth-child(3)) .main{grid-column:auto}
+#notice:not(:empty){top:56px}
+dialog{width:100vw;max-width:none;margin:auto 0 0;border-radius:14px 14px 0 0}dialog .bar .btn{flex:1 1 auto}}
+@media(max-height:520px){aside h1{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <div id="app"></div>
@@ -127,6 +140,7 @@ const $ = s => document.querySelector(s);
 const ICONS = {
   back: 'M15 5l-7 7 7 7', undo: 'M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3', download: 'M12 4v11m-5-5l5 5 5-5M5 20h14',
   plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6L6 18',
+  share: 'M12 15V4m-4 4l4-4 4 4M6 12H5v8h14v-8h-1',
 };
 function icon(name) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path');
@@ -169,6 +183,36 @@ function saveAs(blob, name) {
   const a = el('a', { href: URL.createObjectURL(blob), download: name });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+// The device's own share sheet (WhatsApp, Instagram...); browsers without one do not get the button
+const canShare = (() => { try { return navigator.canShare({ files: [new File(['x'], 'x.jpg', { type: 'image/jpeg' })] }); } catch { return false; } })();
+async function shareImage(blob, name) {
+  try { await navigator.share({ files: [new File([blob], name, { type: blob.type })] }); notify(''); } catch (e) {
+    if (e.name === 'AbortError') notify(''); // closed without sharing
+    else if (e.name === 'NotAllowedError') notify('Resim hazır. Paylaş düğmesine bir daha bas.', true); // making it outlived the tap
+    else failed('Paylaşılamadı. Resmi indirip oradan paylaş.', e);
+  }
+}
+// One text for a mouse, one for fingers
+const byInput = (mouse, touch) => [el('span', { className: 'for-mouse' }, mouse), el('span', { className: 'for-touch' }, touch)];
+// Two fingers on node. begin() may refuse; move gets how far the fingers have spread since then
+function onPinch(node, begin, move, end) {
+  const at = new Map();
+  let from = 0;
+  const spread = () => { const [a, b] = [...at.values()]; return Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])); };
+  const lift = e => { if (at.delete(e.pointerId) && from) { from = 0; end(); } };
+  node.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'touch') return;
+    if (e.isPrimary) at.clear();
+    at.set(e.pointerId, [e.clientX, e.clientY]);
+    if (at.size === 2 && begin()) from = spread();
+  }, true);
+  node.addEventListener('pointermove', e => {
+    if (!at.has(e.pointerId)) return;
+    at.set(e.pointerId, [e.clientX, e.clientY]);
+    if (from) { e.stopPropagation(); move(spread() / from); }
+  }, true);
+  node.addEventListener('pointerup', lift, true); node.addEventListener('pointercancel', lift, true);
 }
 const nextFrame = () => new Promise(ok => setTimeout(ok, 30));
 
@@ -993,6 +1037,7 @@ async function viewImage(year, blob) {
     confirmButton('Sil', `${year} silinsin mi?`, async () => {
       try { await write([['del', 'years', year]]); dlg.close(); await showHome(); notify(`${year} silindi.`); } catch (e) { failed('Silinemedi. Sayfayı yenileyip tekrar dene.', e); }
     }),
+    canShare && button('Paylaş', () => shareImage(blob, `${year}-recap.${ext}`), { ico: 'share' }),
     button('İndir', () => saveAs(blob, `${year}-recap.${ext}`), { ico: 'download' }),
     button('Kapat', () => dlg.close(), { kind: 'main' })));
   dlg.showModal();
@@ -1113,8 +1158,8 @@ async function showCreate() {
   const year = el('input', { id: 'year', type: 'number', min: 1950, max: 2100, step: 1, value: nextYear([...projects, ...images].map(p => p.year)) });
   const files = el('input', { id: 'files', type: 'file', multiple: true, accept: 'image/*,.zip,.heic', className: 'sr' });
   const ready = el('input', { id: 'ready', type: 'file', accept: 'image/*', className: 'sr' });
-  const drop = el('label', { htmlFor: 'files', className: 'drop' }, el('strong', {}, 'Fotoğrafları buraya bırak'),
-    el('span', {}, 'veya seçmek için tıkla. Google Fotoğraflar albümünün indirdiği ZIP dosyası da olur.'));
+  const drop = el('label', { htmlFor: 'files', className: 'drop' }, el('strong', {}, ...byInput('Fotoğrafları buraya bırak', 'Fotoğraflarını seç')),
+    el('span', {}, ...byInput('veya seçmek için tıkla. ', ''), 'Google Fotoğraflar albümünün indirdiği ZIP dosyası da olur.'));
   let busy = false;
   const picked = () => {
     const y = year.valueAsNumber;
@@ -1163,7 +1208,7 @@ async function showCreate() {
   $('#app').className = 'create';
   $('#app').replaceChildren(el('a', { href: '#', className: 'btn quiet' }, icon('back'), 'Bütün yıllar'), el('h1', {}, 'Yeni kolaj'),
     el('div', { className: 'field' }, el('label', { htmlFor: 'year' }, 'Yıl'), year), files, drop, status,
-    el('p', { className: 'hint' }, `20 ile 40 arası fotoğraf iyi durur; en az ${MIN_PHOTOS}, en çok ${MAX_PHOTOS}. Fotoğraflar bilgisayarından çıkmaz.`),
+    el('p', { className: 'hint' }, `20 ile 40 arası fotoğraf iyi durur; en az ${MIN_PHOTOS}, en çok ${MAX_PHOTOS}. Fotoğraflar cihazından çıkmaz.`),
     el('div', { className: 'bar' }, ready, el('label', { htmlFor: 'ready', className: 'btn' }, 'Bitmiş bir kolaj resmi ekle'), el('span', { className: 'hint' }, 'Eski yılların kolajını saklamak için. Resim olarak durur, düzenlenmez.')));
 }
 
@@ -1301,11 +1346,20 @@ async function showEditor(year) {
   const undoButton = button('Geri al', undo, { ico: 'undo' });
   const fileInput = el('input', { id: 'more', type: 'file', multiple: true, accept: 'image/*,.zip,.heic', className: 'sr', onchange: () => { const l = [...fileInput.files]; fileInput.value = ''; addFiles(l); } });
   const swapInput = el('input', { id: 'swap', type: 'file', accept: 'image/*,.heic', className: 'sr', onchange: () => { const l = [...swapInput.files]; swapInput.value = ''; replacePicked(l); } });
-  const download = async () => {
-    notify('Kolaj hazırlanıyor…', true);
-    await nextFrame();
-    try { saveAs(await toBlob(compose(state, pics, year), 'image/jpeg', .93), `${year}-recap.jpg`); notify(`${year}-recap.jpg indirildi.`); } catch (e) { failed('Kolaj oluşturulamadı. Sayfayı yenileyip tekrar dene.', e); }
+  let made = null; // the last finished picture, reused until something changes
+  const withPicture = async use => {
+    try {
+      if (made?.state !== state) {
+        const now = state;
+        notify('Kolaj hazırlanıyor…', true);
+        await nextFrame();
+        made = { state: now, blob: await toBlob(compose(now, pics, year), 'image/jpeg', .93) };
+      }
+      await use(made.blob, `${year}-recap.jpg`);
+    } catch (e) { failed('Kolaj oluşturulamadı. Sayfayı yenileyip tekrar dene.', e); }
   };
+  const download = () => withPicture((blob, name) => { saveAs(blob, name); notify(`${name} indirildi.`); });
+  const shareButton = canShare && button('Paylaş', async () => { shareButton.disabled = true; await withPicture(shareImage); shareButton.disabled = false; }, { ico: 'share' });
   const removeYear = async () => {
     try { clearTimeout(thumbTimer); thumbStale = false; await saving; await deleteProject(year); location.hash = ''; notify(`${year} silindi.`); } catch (e) { failed('Silinemedi. Sayfayı yenileyip tekrar dene.', e); }
   };
@@ -1314,21 +1368,21 @@ async function showEditor(year) {
     const asp = clean.photos.map(id => { const [w, h] = sizeOf(pics.get(id, 0)); return clamp(w / h, .45, 2.2); }), w = mixWeights(n, clean.focus, clean.g);
     return { ...clean, w, ...arrange({ asp, w, main: clean.focus[0] }) };
   }, 'Kırpmalar ve boyutlar sıfırlandı. Geri al ile döner.');
-  const group = (title, hint, ...kids) => [el('h2', {}, title), el('p', { className: 'hint' }, hint), ...kids];
+  const group = (title, hint, ...kids) => [el('div', { className: 'about' }, el('h2', {}, title), el('p', { className: 'hint' }, ...[hint].flat())), el('div', { className: 'acts' }, ...kids)];
   const samples = () => new Set(state.photos.map((_, p) => p).filter(p => isSample(state.photos[p])));
   let styling = false;
   const setStyling = on => { styling = on; render(); };
   const titleButton = () => button('Yazı stilini değiştir', () => setStyling(true));
-  const titleTools = () => group('Yazı stili', 'Birine tıkla, kolajda hemen görünür.',
+  const titleTools = () => group('Yazı stili', byInput('Birine tıkla, kolajda hemen görünür.', 'Birine dokun, kolajda hemen görünür.'),
     el('div', { className: 'titles', role: 'group', 'aria-label': 'Yazı stili' }, ...TITLES.map(s => el('button', { type: 'button', 'aria-pressed': String(s === titleOf(state)),
       onclick: () => { if (s !== titleOf(state)) commit({ ...state, title: s.id }); } }, titlePreview(s, year), s.name))),
     button('Bitti', () => setStyling(false)));
-  const idleTools = () => samples().size ? sampleTools(samples()) : group(`${state.photos.length} fotoğraf`, 'Düzenlemek için bir fotoğrafa tıkla. Yer değiştirmek için birini diğerinin üstüne sürükle.',
+  const idleTools = () => samples().size ? sampleTools(samples()) : group(`${state.photos.length} fotoğraf`, byInput('Düzenlemek için bir fotoğrafa tıkla. Yer değiştirmek için birini diğerinin üstüne sürükle.', 'Dokun: düzenle. Sürükle: yer değiştir.'),
     button('Yeni yerleşim dene', () => rearrange(fresh)), button('Hepsini karıştır', () => shuffle(state.order.map((_, s) => s))),
     el('label', { htmlFor: 'more', className: 'btn' }, icon('plus'), 'Fotoğraf ekle'), titleButton(),
     el('div', { className: 'danger' }, button('Kırpma ve boyutları sıfırla', resetAll, { kind: 'quiet' }), confirmButton(`${year} kolajını sil`, 'Fotoğraflarıyla silinsin mi?', removeYear, { kind: 'quiet' })));
   const sampleTools = left => group(left.size === state.photos.length ? 'Örnek kolaj' : `${left.size} örnek resim kaldı`,
-    'Fotoğraflarını toplu ekle, örneklerin yerine geçsinler. Tek tek değiştirmek için bir resme tıkla.',
+    byInput('Fotoğraflarını toplu ekle, örneklerin yerine geçsinler. Tek tek değiştirmek için bir resme tıkla.', 'Fotoğrafların örneklerin yerine geçer.'),
     el('label', { htmlFor: 'more', className: 'btn' }, icon('plus'), 'Fotoğraflarımı ekle'),
     state.photos.length - left.size >= MIN_PHOTOS && button('Kalan örnekleri çıkar', () => removePhotos(samples())),
     button('Yeni yerleşim dene', () => rearrange(fresh)), titleButton(),
@@ -1336,7 +1390,7 @@ async function showEditor(year) {
   const pickedTools = () => {
     const n = picked.size, [p] = picked, one = n === 1, allFocus = [...picked].every(q => state.focus.includes(q));
     return group(one ? (p === state.focus[0] ? 'Ana fotoğraf' : allFocus ? 'Odak fotoğraf' : '1 fotoğraf seçili') : `${n} fotoğraf seçili`,
-      one ? 'İçinden sürükle: kadraj. Kenardaki sarı tutamaçlar: oran. Tekerlek: yakınlık.' : 'İşlemler seçtiklerinin hepsine uygulanır.',
+      one ? byInput('İçinden sürükle: kadraj. Kenardaki sarı tutamaçlar: oran. Tekerlek: yakınlık.', 'Sürükle: kadraj. İki parmak: yakınlık.') : 'İşlemler seçtiklerinin hepsine uygulanır.',
       one && el('label', { htmlFor: 'swap', className: 'btn' }, 'Resmi değiştir'),
       el('div', { className: 'pair' }, button('Büyüt', () => resize(1.6)), button('Küçült', () => resize(1 / 1.6))),
       one && p !== state.focus[0] && button('Ana fotoğraf yap', makeMain),
@@ -1351,7 +1405,9 @@ async function showEditor(year) {
     const key = JSON.stringify([[...picked], state.focus, state.photos, state.title, styling]);
     if (key !== toolsKey) {
       const had = tools.contains(document.activeElement) && document.activeElement.textContent;
-      toolsKey = key; tools.replaceChildren(...(picked.size ? pickedTools() : styling ? titleTools() : idleTools()).filter(Boolean));
+      const view = picked.size ? 'picked' : styling ? 'styling' : 'idle', at = tools.dataset.view === view ? tools.querySelector('.acts').scrollLeft : 0;
+      toolsKey = key; tools.dataset.view = view; tools.replaceChildren(...(picked.size ? pickedTools() : styling ? titleTools() : idleTools()));
+      tools.querySelector('.acts').scrollLeft = at; // the phone's strip stays where it was
       if (had) ([...tools.querySelectorAll('button')].find(b => b.textContent === had) ?? tools.querySelector('button')).focus({ preventScroll: true });
     }
     tools.inert = busy; undoButton.disabled = busy || !past.length;
@@ -1384,26 +1440,30 @@ async function showEditor(year) {
   }
 
   // one photo cell: click selects, dragging an unselected one swaps, dragging a selected one moves its framing
+  let d = null; // the drag in progress; one at a time
+  let touched = -1e4; // last tap: browsers drop the click of a tap that soon follows a drag, so taps do not wait for it
+  const unmark = () => cells.forEach(k => k.b.classList.remove('from', 'to'));
   function makeCell(s) {
     const c = el('canvas'), b = el('button', { type: 'button', className: 'cell' }, c);
-    let d = null;
     const under = e => cells.findIndex(k => k.b === document.elementFromPoint(e.clientX, e.clientY)?.closest('.cell'));
-    const unmark = () => cells.forEach(k => k.b.classList.remove('from', 'to'));
-    b.onclick = () => {
-      if (skipClick) { skipClick = false; return; }
+    const toggle = () => {
       if (busy) return;
       const p = state.order[s], next = new Set(picked);
       if (!next.delete(p)) next.add(p);
       picked = next; render();
     };
+    b.onclick = () => {
+      if (skipClick) { skipClick = false; return; }
+      if (performance.now() - touched > 700) toggle();
+    };
     b.ondblclick = () => { if (!busy) openCrop(state.order[s]); };
     b.onpointerdown = e => {
-      if (e.button || busy) return;
+      if (e.button || busy || !e.isPrimary) return;
       skipClick = false; b.setPointerCapture(e.pointerId);
-      d = { x: e.clientX, y: e.clientY, from: state, pan: picked.has(state.order[s]), on: false };
+      d = { s, x: e.clientX, y: e.clientY, from: state, pan: picked.has(state.order[s]), on: false };
     };
     b.onpointermove = e => {
-      if (!d) return;
+      if (!d || !e.isPrimary) return;
       const dx = e.clientX - d.x, dy = e.clientY - d.y;
       if (!d.on && Math.hypot(dx, dy) < 6) return;
       d.on = true;
@@ -1413,15 +1473,15 @@ async function showEditor(year) {
       if (t >= 0 && t !== s) cells[t].b.classList.add('to');
     };
     b.onpointerup = e => {
-      if (!d) return;
+      if (!d || !e.isPrimary) return;
       const was = d; d = null; unmark();
-      if (!was.on) return;
+      if (!was.on) { if (e.pointerType === 'touch') { touched = performance.now(); toggle(); } return; }
       skipClick = true; setTimeout(() => { skipClick = false; });
       if (was.pan) { finish(was.from); return; }
       const t = under(e);
       if (t >= 0 && t !== s) commit({ ...state, order: state.order.map((p, i) => i === s ? state.order[t] : i === t ? state.order[s] : p) });
     };
-    b.onpointercancel = () => { if (d) { state = d.from; d = null; unmark(); render(); } };
+    b.onpointercancel = e => { if (d && e.isPrimary) { state = d.from; d = null; unmark(); render(); } };
     b.addEventListener('wheel', e => {
       const p = state.order[s];
       if (!picked.has(p) || busy) return;
@@ -1434,6 +1494,20 @@ async function showEditor(year) {
     return { b, c, g: c.getContext('2d'), key: '' };
   }
   function endWheel() { if (!wheel) return; const { from, timer } = wheel; clearTimeout(timer); wheel = null; finish(from); }
+
+  // two fingers zoom the selected photo; with none selected, the one under the first finger
+  let pinch = null;
+  onPinch(stage, () => {
+    if (busy) return false;
+    const s = picked.size === 1 ? slotOf([...picked][0]) : d?.s;
+    if (s === undefined) return false;
+    const from = d?.from ?? state, p = state.order[s];
+    d = null; unmark(); skipClick = true; picked = new Set([p]);
+    pinch = { from, p, s, c: state.crop[p] };
+    render();
+    return true;
+  }, k => { state = withCrop(state, pinch.p, zoomed(photo(pinch.p), pinch.c, cellRatio(pinch.s), pinch.c.z * k)); render(); },
+  () => { const { from } = pinch; pinch = null; setTimeout(() => { skipClick = false; }, 50); finish(from); });
 
   // handles on the edges of the one selected photo
   const gripBox = el('div', { className: 'grips' });
@@ -1474,9 +1548,11 @@ async function showEditor(year) {
   const setCrop = c => { crop = { ...crop, c }; drawPhoto(vg, cropPhoto(), c, 0, 0, view.width, view.height); range.value = c.z; };
   const pan = (dx, dy) => setCrop(panned(cropPhoto(), crop.c, crop.a, dx, dy, view.clientWidth));
   let drag = null;
-  view.onpointerdown = e => { drag = [e.clientX, e.clientY]; view.setPointerCapture(e.pointerId); };
+  view.onpointerdown = e => { if (!e.isPrimary) return; drag = [e.clientX, e.clientY]; view.setPointerCapture(e.pointerId); };
   view.onpointermove = e => { if (drag) { pan(e.clientX - drag[0], e.clientY - drag[1]); drag = [e.clientX, e.clientY]; } };
   view.onpointerup = view.onpointercancel = () => { drag = null; };
+  let zoomFrom = null;
+  onPinch(view, () => { drag = null; zoomFrom = crop.c; return true; }, k => setCrop(zoomed(cropPhoto(), zoomFrom, crop.a, zoomFrom.z * k)), () => { drag = null; });
   view.addEventListener('wheel', e => { e.preventDefault(); setCrop(zoomed(cropPhoto(), crop.c, crop.a, crop.c.z * Math.exp(-e.deltaY * .0015))); }, { passive: false });
   view.onkeydown = e => { const m = { ArrowLeft: [20, 0], ArrowRight: [-20, 0], ArrowUp: [0, 20], ArrowDown: [0, -20] }[e.key]; if (m) { e.preventDefault(); pan(...m); } };
   function openCrop(p) {
@@ -1512,7 +1588,7 @@ async function showEditor(year) {
   $('#app').replaceChildren(el('main', {}, stage), el('aside', {},
     el('div', { className: 'top' }, el('a', { href: '#', className: 'btn quiet' }, icon('back'), 'Bütün yıllar'), saved),
     el('h1', {}, el('span', { className: 'sr' }, `${year} kolajı`), yearLabel(year)),
-    fileInput, swapInput, tools, el('div', { className: 'bottom' }, undoButton, button('İndir', download, { kind: 'main', ico: 'download' }))));
+    fileInput, swapInput, tools, el('div', { className: 'bottom' }, undoButton, shareButton || '', button('İndir', download, { kind: 'main', ico: 'download' }))));
   stage.ondragover = e => e.preventDefault();
   stage.ondrop = e => { e.preventDefault(); addFiles([...e.dataTransfer.files]); };
   render();
