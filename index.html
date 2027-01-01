@@ -95,6 +95,9 @@ aside{display:flex;flex-direction:column;min-height:0;padding:16px 20px 20px;bac
 aside h1{line-height:0;margin:8px 0 12px -6px}aside .hand{height:84px}
 .tools{display:flex;flex-direction:column;gap:8px;flex:1}.tools .hint{margin:0 0 10px}
 .tools .btn{justify-content:flex-start}.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.titles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.titles h3{grid-column:1/-1;margin:0;font-size:1rem;font-weight:600}
+.titles button{padding:0 0 6px;border:0;border-radius:var(--r);background:var(--raise);color:var(--text);font-family:inherit;font-size:.875rem;font-weight:500;line-height:1.3;cursor:pointer;overflow:hidden}.titles button:hover{background:#524d49}
+.titles canvas{display:block;width:100%;margin-bottom:6px;background:#5d6f78}.titles [aria-pressed=true]{outline:3px solid var(--mark)}.titles button:focus-visible{outline:3px solid var(--text);outline-offset:3px}
 .danger{display:flex;flex-direction:column;margin-top:auto;padding-top:20px}
 .bottom{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
 @media(max-width:860px){
@@ -634,13 +637,12 @@ function drawYear(g, year, x, y) {
   }
 }
 // The year and RECAP over the collage, with the soft dark shadow that keeps them readable on any photo
-function titleCanvas(year, scale) {
+function titleCanvas(year, scale, style) {
   const text = document.createElement('canvas'), out = document.createElement('canvas');
   text.width = out.width = W * scale; text.height = out.height = H * scale;
   const t = text.getContext('2d'), g = out.getContext('2d');
   t.scale(scale, scale);
-  drawYear(t, year, (W - yearWidth(year)) / 2, 1590);
-  t.drawImage(letters.word, LETTERING.word.x, LETTERING.word.y);
+  style.draw(t, year);
   g.shadowColor = 'rgba(0,0,0,.9)'; g.shadowBlur = 20 * scale;
   g.drawImage(text, 0, 0);
   g.shadowColor = 'transparent';
@@ -712,10 +714,45 @@ function compose(state, pics, year, scale = 1) {
     const p = state.order[s], crop = state.crop[p];
     drawPhoto(g, pics.get(state.photos[p], crop.r), crop, x, y, w, h);
   });
-  g.drawImage(titleCanvas(year, scale), 0, 0, W, H);
+  g.drawImage(titleCanvas(year, scale, titleOf(state)), 0, 0, W, H);
   return c;
 }
 async function makeThumb(state, pics, year) { return toBlob(compose(state, pics, year, .3), 'image/jpeg', .88); }
+
+// Looks for the year and RECAP over the collage. state.title holds the id; years without one use the first.
+// shortcut: all but the handwriting use the device's own fonts, so they differ a little between devices; embed fonts if that matters
+// Centred lines under each other from `top`, each scaled to its width
+function stack(t, top, gap, lines) {
+  t.fillStyle = '#fff'; t.textAlign = 'center'; t.textBaseline = 'alphabetic';
+  for (const [text, font, width] of lines) {
+    t.font = font.replace('$', 100);
+    const m = t.measureText(text), k = width / m.width;
+    t.font = font.replace('$', 100 * k);
+    top += m.actualBoundingBoxAscent * k;
+    t.fillText(text, W / 2, top);
+    top += Math.max(0, m.actualBoundingBoxDescent) * k + gap;
+  }
+}
+const TITLES = [
+  { id: 'hand', name: 'El yazısı', draw(t, year) { drawYear(t, year, (W - yearWidth(year)) / 2, 1590); t.drawImage(letters.word, LETTERING.word.x, LETTERING.word.y); } },
+  { id: 'bold', name: 'Kalın', draw(t, year) { const f = '900 $px "Arial Black","Segoe UI Black",Roboto,sans-serif'; stack(t, 1500, 48, [[String(year), f, 1040], ['RECAP', f, 1040]]); } },
+  { id: 'serif', name: 'Dergi', draw(t, year) { stack(t, 1500, 56, [['Recap', 'italic 400 $px "Times New Roman",Times,serif', 1060], [String(year), '400 $px "Times New Roman",Times,serif', 460]]); } },
+  { id: 'label', name: 'Etiket', draw(t, year) {
+    t.translate(W / 2, 1740); t.rotate(-.05);
+    t.fillStyle = '#ffcf3f'; t.fillRect(-650, -130, 1300, 260);
+    t.font = '700 190px "Courier New",Courier,monospace'; t.textAlign = 'center'; t.textBaseline = 'middle'; t.fillStyle = '#211f1d';
+    t.fillText(`${year} RECAP`, 0, 6, 1180);
+  } },
+  { id: 'none', name: 'Yazısız', draw() {} },
+];
+const titleOf = state => TITLES.find(s => s.id === state.title) ?? TITLES[0];
+function titlePreview(style, year) {
+  const c = document.createElement('canvas'), k = .2;
+  c.width = 1440 * k; c.height = 760 * k;
+  c.getContext('2d').drawImage(titleCanvas(year, k, style), -360 * k, -1380 * k);
+  c.setAttribute('aria-hidden', 'true');
+  return c;
+}
 
 // Ready-made collages for an empty album. Their pictures are drawn here, so nobody's photo ships with the site.
 const SAMPLE = 'ornek-';
@@ -958,7 +995,10 @@ async function openBackup(input) {
   if (!file) return;
   let data;
   try { data = await unpackBackup(file); } catch (e) { failed(e.message, e); return; }
-  const [projects, images] = await Promise.all([readAll('projects'), readAll('years')]);
+  // opened samples are not collages: they never block a year, and are not restored
+  const own = rows => rows.filter(p => !isDraft(p));
+  const projects = own(await readAll('projects')), images = await readAll('years');
+  data = { ...data, projects: own(data.projects) };
   const both = (a, b) => a.filter(x => b.some(y => y.year === x.year)).map(x => x.year);
   const clash = [...new Set([...both(data.projects, projects), ...both(data.images, images)])].sort();
   const restore = async replace => {
@@ -1199,15 +1239,17 @@ async function showEditor(year) {
   }, 'Kırpmalar ve boyutlar sıfırlandı. Geri al ile döner.');
   const group = (title, hint, ...kids) => [el('h2', {}, title), el('p', { className: 'hint' }, hint), ...kids];
   const samples = () => new Set(state.photos.map((_, p) => p).filter(p => isSample(state.photos[p])));
+  const titleTools = () => el('div', { className: 'titles', role: 'group', 'aria-label': 'Yazı stili' }, el('h3', {}, 'Yazı stili'),
+    ...TITLES.map(s => el('button', { type: 'button', 'aria-pressed': String(s === titleOf(state)), onclick: () => { if (s !== titleOf(state)) commit({ ...state, title: s.id }); } }, titlePreview(s, year), s.name)));
   const idleTools = () => samples().size ? sampleTools(samples()) : group(`${state.photos.length} fotoğraf`, 'Düzenlemek için bir fotoğrafa tıkla. Yer değiştirmek için birini diğerinin üstüne sürükle.',
     button('Yeni yerleşim dene', () => rearrange(fresh)), button('Hepsini karıştır', () => shuffle(state.order.map((_, s) => s))),
-    el('label', { htmlFor: 'more', className: 'btn' }, icon('plus'), 'Fotoğraf ekle'),
+    el('label', { htmlFor: 'more', className: 'btn' }, icon('plus'), 'Fotoğraf ekle'), titleTools(),
     el('div', { className: 'danger' }, button('Kırpma ve boyutları sıfırla', resetAll, { kind: 'quiet' }), confirmButton(`${year} kolajını sil`, 'Fotoğraflarıyla silinsin mi?', removeYear, { kind: 'quiet' })));
   const sampleTools = left => group(left.size === state.photos.length ? 'Örnek kolaj' : `${left.size} örnek resim kaldı`,
     'Fotoğraflarını toplu ekle, örneklerin yerine geçsinler. Tek tek değiştirmek için bir resme tıkla.',
     el('label', { htmlFor: 'more', className: 'btn' }, icon('plus'), 'Fotoğraflarımı ekle'),
     state.photos.length - left.size >= MIN_PHOTOS && button('Kalan örnekleri çıkar', () => removePhotos(samples())),
-    button('Yeni yerleşim dene', () => rearrange(fresh)),
+    button('Yeni yerleşim dene', () => rearrange(fresh)), titleTools(),
     el('div', { className: 'danger' }, confirmButton(`${year} kolajını sil`, 'Fotoğraflarıyla silinsin mi?', removeYear, { kind: 'quiet' })));
   const pickedTools = () => {
     const n = picked.size, [p] = picked, one = n === 1, allFocus = [...picked].every(q => state.focus.includes(q));
@@ -1224,13 +1266,21 @@ async function showEditor(year) {
   };
   let toolsKey = '';
   function renderTools() {
-    const key = JSON.stringify([[...picked], state.focus, state.photos]);
+    const key = JSON.stringify([[...picked], state.focus, state.photos, state.title]);
     if (key !== toolsKey) {
       const had = tools.contains(document.activeElement) && document.activeElement.textContent;
       toolsKey = key; tools.replaceChildren(...(picked.size ? pickedTools() : idleTools()).filter(Boolean));
       if (had) ([...tools.querySelectorAll('button')].find(b => b.textContent === had) ?? tools.querySelector('button')).focus({ preventScroll: true });
     }
     tools.inert = busy; undoButton.disabled = busy || !past.length;
+  }
+  let title = null, titleStyle = null;
+  function renderTitle() {
+    if (titleStyle === titleOf(state)) return;
+    titleStyle = titleOf(state); title?.remove();
+    title = titleCanvas(year, .5, titleStyle);
+    title.className = 'title'; title.setAttribute('aria-hidden', 'true');
+    gripBox.before(title);
   }
   const place = (e, [x, y, w, h]) => { e.style.cssText = `left:${x / W * 100}%;top:${y / H * 100}%;width:${w / W * 100}%;height:${h / H * 100}%`; };
   function render() {
@@ -1248,7 +1298,7 @@ async function showEditor(year) {
       c.b.setAttribute('aria-pressed', on);
       c.b.setAttribute('aria-label', `Fotoğraf ${p + 1}${p === state.focus[0] ? ', ana fotoğraf' : state.focus.includes(p) ? ', odak' : ''}`);
     });
-    renderGrips(); renderTools();
+    renderTitle(); renderGrips(); renderTools();
   }
 
   // one photo cell: click selects, dragging an unselected one swaps, dragging a selected one moves its framing
@@ -1372,9 +1422,7 @@ async function showEditor(year) {
     pics.close();
   };
 
-  const title = titleCanvas(year, .5);
-  title.className = 'title'; title.setAttribute('aria-hidden', 'true');
-  stage.append(title, gripBox);
+  stage.append(gripBox);
   document.title = `${year} kolajı`;
   saved.textContent = memory ? 'Kaydedilmiyor' : 'Kaydedildi';
   $('#app').className = 'editor';
