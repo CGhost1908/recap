@@ -720,6 +720,8 @@ async function makeThumb(state, pics, year) { return toBlob(compose(state, pics,
 // Ready-made collages for an empty album. Their pictures are drawn here, so nobody's photo ships with the site.
 const SAMPLE = 'ornek-';
 const isSample = id => id.startsWith(SAMPLE);
+// An opened sample is not a collage of its own until it holds one real photo
+const isDraft = project => project.state.photos.every(isSample);
 const seeded = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const sky = (g, w, h, ...stops) => { const f = g.createLinearGradient(0, 0, 0, h); stops.forEach((c, i) => f.addColorStop(i / (stops.length - 1), c)); g.fillStyle = f; g.fillRect(0, 0, w, h); };
 const disc = (g, x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
@@ -827,7 +829,8 @@ function drawSample(i, ratio) {
   return c;
 }
 // PRESETS: [{name, note, ratios, state without photos and crop}], made by kaynak/presets.mjs
-const presetState = (preset, ids) => ({ ...preset.state, photos: ids, crop: ids.map(startCrop) });
+const presetState = (preset, ids) => ({ ...preset.state, sample: preset.name, photos: ids, crop: ids.map(startCrop) });
+const presetOf = state => PRESETS.find(p => p.name === state.sample) ?? PRESETS.find(p => p.ratios.length === state.photos.length) ?? PRESETS[0];
 function presetPreview(preset, year) {
   const ids = preset.ratios.map((_, i) => String(i)), drawn = preset.ratios.map((r, i) => drawSample(i, r));
   const c = compose(presetState(preset, ids), { get: id => drawn[id] }, year, .2);
@@ -837,7 +840,8 @@ function presetPreview(preset, year) {
 async function startFromPreset(preset, year) {
   const ids = preset.ratios.map(() => SAMPLE + newId());
   const photos = await Promise.all(preset.ratios.map(async (r, i) => ({ id: ids[i], blob: await toBlob(drawSample(i, r), 'image/jpeg', .9) })));
-  await write(putProjectOps(year, presetState(preset, ids), photos));
+  const old = await photosOf(year);
+  await write([...old.map(o => ['del', 'photos', o.id]), ...putProjectOps(year, presetState(preset, ids), photos)]);
   location.hash = year;
 }
 // Gives every sample the closest-shaped new photo, largest cells first. Returns Map(sample index -> photo), and the photos left over
@@ -898,11 +902,12 @@ async function showHome() {
     try { ready.push(p.thumb ? p : await fillThumb(p)); } catch (e) { console.error(p.year, e); ready.push(p); }
   }
   if (location.hash.length > 1) return; // left while loading
-  const list = [...ready.map(p => ({ year: p.year, blob: p.thumb, project: true })), ...images.map(i => ({ year: i.year, blob: i.blob, project: false }))]
+  const drafts = ready.filter(isDraft);
+  const list = [...ready.filter(p => !isDraft(p)).map(p => ({ year: p.year, blob: p.thumb, project: true })), ...images.map(i => ({ year: i.year, blob: i.blob, project: false }))]
     .sort((a, b) => b.year - a.year || b.project - a.project);
   posterUrls.forEach(u => URL.revokeObjectURL(u)); posterUrls = [];
-  const [latest, ...older] = list, next = nextYear(list.map(i => i.year));
-  const samples = latest ? [] : sampleCards(next);
+  const [latest, ...older] = list, draft = latest ? null : drafts[0], next = draft?.year ?? nextYear(list.map(i => i.year));
+  const samples = latest ? [] : sampleCards(next, draft);
   const start = el('article', { className: 'year' }, latest ? el('h2', {}, el('span', { className: 'sr' }, String(next)), yearLabel(next)) : el('h2', { className: 'name' }, 'Boş başla'),
     el('a', { href: '#yeni', className: 'poster empty' }, icon('plus'), el('span', {}, `${next} fotoğraflarını ekle`)));
   const restore = el('input', { type: 'file', accept: '.recap', className: 'sr', id: 'restore', onchange: e => openBackup(e.target) });
@@ -921,17 +926,18 @@ async function showHome() {
 }
 
 // An empty album shows a ready-made collage where the newest year will be, and the other layouts beside it
-function sampleCards(year) {
+function sampleCards(year, draft) {
   let busy = false;
   const use = async preset => {
     if (busy) return;
     busy = true;
     try { await startFromPreset(preset, year); } catch (e) { busy = false; failed('Örnek açılamadı. Tarayıcıda yer kalmamış olabilir.', e); }
   };
+  const opened = draft && presetOf(draft.state), shown = p => p === opened && draft.thumb ? posterImage(draft.thumb, '') : presetPreview(p, year);
   return PRESETS.map((p, i) => el('article', { className: i ? 'year' : 'year latest' },
     i ? el('h2', { className: 'name' }, p.name) : el('h2', {}, el('span', { className: 'sr' }, String(year)), yearLabel(year)),
-    el('button', { type: 'button', className: 'poster', onclick: () => use(p), 'aria-label': `${p.name} örneğiyle başla: ${p.note}` },
-      presetPreview(p, year), el('span', { className: 'tag' }, 'Örnek'))));
+    el('button', { type: 'button', className: 'poster', onclick: () => { if (p === opened) location.hash = year; else use(p); }, 'aria-label': `${p.name} örneğiyle başla: ${p.note}` },
+      shown(p), el('span', { className: 'tag' }, 'Örnek'))));
 }
 
 async function makeBackup(e) {
@@ -984,7 +990,7 @@ async function openBackup(input) {
 // Starting a year: pick the year, drop the photos, get a first collage.
 let justCreated = null; // {year, note}: shown once when the new year opens
 async function showCreate() {
-  const [projects, images] = await Promise.all([readAll('projects'), readAll('years')]);
+  const [rows, images] = await Promise.all([readAll('projects'), readAll('years')]), projects = rows.filter(p => !isDraft(p));
   const has = y => projects.some(p => p.year === y), hasImage = y => images.some(p => p.year === y);
   const status = el('p', { className: 'status', role: 'status' });
   const year = el('input', { id: 'year', type: 'number', min: 1950, max: 2100, step: 1, value: nextYear([...projects, ...images].map(p => p.year)) });
@@ -1011,7 +1017,8 @@ async function showCreate() {
       status.textContent = 'Kolaj diziliyor…';
       await nextFrame();
       const state = newState(got.photos.map(p => p.id), got.photos.map(p => clamp(p.ratio, .45, 2.2)));
-      await write(putProjectOps(y, state, got.photos));
+      const old = await photosOf(y); // an opened sample of the same year
+      await write([...old.map(o => ['del', 'photos', o.id]), ...putProjectOps(y, state, got.photos)]);
       navigator.storage?.persist?.().catch(() => {});
       justCreated = { year: y, note };
       if (location.hash === '#yeni') location.replace('#' + y);
